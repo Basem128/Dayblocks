@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dayblocks Prototype</title>
+  <link rel="icon" type="image/jpeg" href="src/prototype/prototype-avatar.jpg">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;700;800&amp;display=swap">
+  <link rel="stylesheet" href="src/prototype/dayblocks.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1 class="title"><img class="title-icon" src="src/prototype/prototype-avatar.jpg" alt=""><span>Dayblocks Prototype</span></h1>
+        <p class="range">December 18, 2026 – January 2, 2027</p>
+      </div>
+      <div class="toolbar">
+        <div class="filters" role="group" aria-label="Timeline view">
+          <button type="button" data-exams-only="false" aria-pressed="true">All days</button>
+          <button type="button" data-exams-only="true" aria-pressed="false">Exam days</button>
+        </div>
+        <button type="button" class="export">Export PDF</button>
+      </div>
+    </header>
+    <div id="timeline"></div>
+  </main>
+  <script src="src/prototype/sample-schedule.js"></script>
+  <script src="src/prototype/dayblocks.js"></script>
+</body>
+</html>

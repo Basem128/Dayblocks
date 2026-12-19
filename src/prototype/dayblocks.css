@@ -74,7 +74,6 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
   --study-highlight: #88afff;
   padding: 8px;
   border: 1px solid #425b87;
-  border-inline-start: 3px solid #88afff;
   border-radius: 8px;
   background-color: #243550;
   --block-highlight: linear-gradient(90deg, #88afff2b, transparent);
@@ -83,7 +82,6 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
 .study--final {
   --study-highlight: #ffd079;
   border-color: #806333;
-  border-inline-start-color: #ffd079;
   background-color: #48391f;
   --block-highlight: linear-gradient(90deg, #ffd07930, transparent);
   color: #ffebb8;
@@ -94,7 +92,6 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
   --block-highlight: linear-gradient(90deg, #ff899438, transparent);
   padding: 9px 8px;
   border: 1px solid #96505d;
-  border-inline-start: 3px solid #ff8994;
   border-radius: 8px;
   background-color: #512c38;
   box-shadow: 0 2px 0 #291820;
@@ -133,7 +130,6 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
 .blocks button[aria-pressed="true"] {
   --completion-edge: left;
   border-color: #626873;
-  border-inline-start-color: #a4aab4;
   background-size: 100% 100%, var(--highlight-width, 0%) 100%;
   color: #ebedf1;
   box-shadow: none;

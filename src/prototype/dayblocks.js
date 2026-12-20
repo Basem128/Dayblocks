@@ -6,12 +6,12 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 });
 const weekdayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" });
 const timeline = document.querySelector("#timeline");
-const filters = document.querySelectorAll("[data-exams-only]");
-const completionKey = "dayblocks.prototype.completed";
-const completedBlocks = new Set();
+const undoButton = document.querySelector('[data-history="undo"]');
+const redoButton = document.querySelector('[data-history="redo"]');
 const blocksByDate = new Map();
 
-for (const date of new Set([...Object.keys(study), ...Object.keys(exams)])) {
+for (let timestamp = start; timestamp <= end; timestamp += dayMs) {
+  const date = new Date(timestamp).toISOString().slice(0, 10);
   const studyBlocks = (study[date] ?? []).map((block, index) => ({
     ...block, id: `${date}:study:${index}`,
   }));
@@ -25,24 +25,17 @@ for (const date of new Set([...Object.keys(study), ...Object.keys(exams)])) {
   ]);
 }
 
-try {
-  const saved = JSON.parse(localStorage.getItem(completionKey));
-  if (Array.isArray(saved)) {
-    for (const id of saved) completedBlocks.add(id);
-  }
-} catch {
-  // Keep completion available for this page when storage is unavailable.
-}
+const blockHistory = createBlockHistory(blocksByDate);
 
 function blockButton(id, className, subject, detail, attributes = "") {
   return `<button type="button" class="${className}" data-block-id="${id}"
-    aria-pressed="${completedBlocks.has(id)}" ${attributes}>
+    aria-pressed="${blockHistory.isComplete(id)}" ${attributes}>
     <strong>${subject}</strong>
     <span>${detail}</span>
   </button>`;
 }
 
-function render(examsOnly) {
+function render() {
   const weeks = [];
   for (let week = start; week <= end; week += 7 * dayMs) {
     const lastDay = Math.min(end, week + 6 * dayMs);
@@ -51,7 +44,6 @@ function render(examsOnly) {
       const date = new Date(timestamp);
       const key = date.toISOString().slice(0, 10);
       const dayBlocks = blocksByDate.get(key) ?? [];
-      if (examsOnly && !dayBlocks.some(block => block.exam)) continue;
       const buttons = dayBlocks.map(({ id, subject, task, time, finalReview, exam }) => {
         if (!exam) {
           return blockButton(id, finalReview ? "study study--final" : "study", subject, task);
@@ -67,7 +59,7 @@ function render(examsOnly) {
     }
     if (days.length) {
       const [firstEnd, secondEnd] = days.length > 3 ? [3, 5] : [1, 2];
-      const dayColumns = examsOnly ? days.join("") : [
+      const dayColumns = [
         days.slice(0, firstEnd),
         days.slice(firstEnd, secondEnd),
         days.slice(secondEnd),
@@ -80,45 +72,59 @@ function render(examsOnly) {
         </section>`);
     }
   }
-  timeline.dataset.view = examsOnly ? "exams" : "all";
   timeline.innerHTML = weeks.join("");
 }
 
+function updateHistoryButtons() {
+  undoButton.disabled = !blockHistory.canUndo();
+  redoButton.disabled = !blockHistory.canRedo();
+}
+
 const cancelBlockDrag = enableBlockDragging(timeline, (id, fromDate, toDate, beforeId) => {
-  const from = blocksByDate.get(fromDate);
-  const to = blocksByDate.get(toDate) ?? [];
-  const [block] = from.splice(from.findIndex(item => item.id === id), 1);
-  const index = beforeId ? to.findIndex(item => item.id === beforeId) : to.length;
-  to.splice(index, 0, block);
-  blocksByDate.set(toDate, to);
-  render(timeline.dataset.view === "exams");
+  if (!blockHistory.move(id, fromDate, toDate, beforeId)) return;
+  render();
+  updateHistoryButtons();
 });
 
-for (const filter of filters) {
-  filter.addEventListener("click", () => {
-    cancelBlockDrag();
-    for (const button of filters) button.setAttribute("aria-pressed", String(button === filter));
-    render(filter.dataset.examsOnly === "true");
-  });
-}
 timeline.addEventListener("click", (event) => {
   const block = event.target.closest("[data-block-id]");
   if (!block) return;
 
   const id = block.dataset.blockId;
-  const done = !completedBlocks.has(id);
-  if (done) completedBlocks.add(id);
-  else completedBlocks.delete(id);
-
-  block.setAttribute("aria-pressed", String(done));
-  try {
-    localStorage.setItem(completionKey, JSON.stringify([...completedBlocks]));
-  } catch {
-    // The current page still reflects the change.
-  }
+  blockHistory.toggle(id);
+  block.setAttribute("aria-pressed", String(blockHistory.isComplete(id)));
+  updateHistoryButtons();
 });
 
-render(false);
+function stepHistory(redo) {
+  const action = blockHistory.step(redo);
+  if (!action) return false;
+  cancelBlockDrag();
+  if (action.type === "move") {
+    const focusedId = document.activeElement.dataset.blockId;
+    render();
+    if (focusedId) timeline.querySelector(`[data-block-id="${CSS.escape(focusedId)}"]`)?.focus({ preventScroll: true });
+  } else {
+    const block = timeline.querySelector(`[data-block-id="${CSS.escape(action.id)}"]`);
+    block?.setAttribute("aria-pressed", String(blockHistory.isComplete(action.id)));
+  }
+  updateHistoryButtons();
+  return true;
+}
+
+undoButton.addEventListener("click", () => stepHistory(false));
+redoButton.addEventListener("click", () => stepHistory(true));
+window.addEventListener("keydown", event => {
+  const isUndoKey = event.code === "KeyZ" || event.key.toLowerCase() === "z";
+  if (event.defaultPrevented || event.isComposing || event.repeat || !event.ctrlKey ||
+      event.altKey || event.metaKey || !isUndoKey) return;
+  if (event.target.isContentEditable || event.target.closest?.("input, textarea, select")) return;
+
+  if (stepHistory(event.shiftKey)) event.preventDefault();
+});
+
+render();
+updateHistoryButtons();
 document.querySelector(".export").addEventListener("click", async () => {
   await document.fonts.ready;
   window.print();

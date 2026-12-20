@@ -16,28 +16,77 @@
         <p class="range">December 18, 2026 – January 2, 2027</p>
       </div>
       <div class="toolbar">
-        <div class="history-controls" role="group" aria-label="Block history">
-          <button type="button" data-history="undo" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m9 5-5 5 5 5M4 10h10a5 5 0 0 1 0 10h-3"/>
-            </svg>
-            Undo
-          </button>
-          <button type="button" data-history="redo" aria-keyshortcuts="Control+Shift+Z" title="Redo (Ctrl+Shift+Z)" disabled>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m15 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10h3"/>
-            </svg>
-            Redo
-          </button>
+        <button type="button" class="actions-trigger" aria-expanded="false" aria-controls="block-actions">
+          Actions
+          <svg class="toolbox-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 10h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm4 0v4m8-4v4"/>
+            <path class="toolbox-lid" d="M4 10V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2M9 6V4h6v2"/>
+          </svg>
+        </button>
+        <div class="actions-panel" id="block-actions" role="group" aria-label="Block actions" inert>
+          <span class="actions-drag-area" aria-hidden="true" hidden></span>
+          <svg class="actions-branches" aria-hidden="true">
+            <path pathLength="1"/>
+            <path pathLength="1"/>
+            <path pathLength="1"/>
+            <path pathLength="1"/>
+          </svg>
+          <div class="action-slot">
+            <button type="button" class="export">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4v10m-4-4 4 4 4-4M5 15v4h14v-4"/>
+              </svg>
+              Export PDF
+            </button>
+          </div>
+          <div class="action-slot">
+            <button type="button" data-history="undo" aria-keyshortcuts="Control+Z" title="Undo (Ctrl+Z)" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m9 5-5 5 5 5M4 10h10a5 5 0 0 1 0 10h-3"/>
+              </svg>
+              Undo
+            </button>
+          </div>
+          <div class="action-slot">
+            <button type="button" data-history="redo" aria-keyshortcuts="Control+Shift+Z" title="Redo (Ctrl+Shift+Z)" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m15 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10h3"/>
+              </svg>
+              Redo
+            </button>
+          </div>
+          <div class="action-slot">
+            <button type="button" data-history="clear" popovertarget="clear-history-card" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 4v5m4-5v5"/>
+              </svg>
+              Clear history
+            </button>
+          </div>
         </div>
-        <button type="button" class="export">Export PDF</button>
       </div>
     </header>
     <div id="timeline"></div>
   </main>
+  <section id="clear-history-card" class="history-dialog" popover="auto" role="dialog"
+    aria-labelledby="clear-history-title" aria-describedby="clear-history-description">
+    <svg class="history-dialog-connection" aria-hidden="true">
+      <path pathLength="1"/>
+      <circle r="3"/>
+    </svg>
+    <div class="history-dialog-surface">
+      <h2 id="clear-history-title">Clear history?</h2>
+      <p id="clear-history-description">This removes all undo and redo steps. Your blocks will stay as they are.</p>
+      <div class="history-dialog-actions">
+        <button type="button" value="cancel" popovertarget="clear-history-card" popovertargetaction="hide" autofocus>Cancel</button>
+        <button type="button" value="clear">Clear history</button>
+      </div>
+    </div>
+  </section>
   <script src="src/prototype/sample-schedule.js"></script>
   <script src="src/prototype/block-drag.js"></script>
   <script src="src/prototype/block-history.js"></script>
+  <script src="src/prototype/actions-toolbox.js"></script>
   <script src="src/prototype/dayblocks.js"></script>
 </body>
 </html>

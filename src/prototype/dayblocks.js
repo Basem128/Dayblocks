@@ -8,6 +8,8 @@ const weekdayFormat = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZo
 const timeline = document.querySelector("#timeline");
 const undoButton = document.querySelector('[data-history="undo"]');
 const redoButton = document.querySelector('[data-history="redo"]');
+const clearHistoryButton = document.querySelector('[data-history="clear"]');
+const clearHistoryDialog = document.querySelector(".history-dialog");
 const blocksByDate = new Map();
 
 for (let timestamp = start; timestamp <= end; timestamp += dayMs) {
@@ -57,20 +59,11 @@ function render() {
           <div class="blocks" data-date="${key}">${buttons}</div>
         </article>`);
     }
-    if (days.length) {
-      const [firstEnd, secondEnd] = days.length > 3 ? [3, 5] : [1, 2];
-      const dayColumns = [
-        days.slice(0, firstEnd),
-        days.slice(firstEnd, secondEnd),
-        days.slice(secondEnd),
-      ].filter(column => column.length)
-        .map(column => `<div class="day-stack">${column.join("")}</div>`).join("");
-      weeks.push(`
-        <section class="week">
-          <h2>${dateFormat.format(week)} – ${dateFormat.format(lastDay)}</h2>
-          <div class="days">${dayColumns}</div>
-        </section>`);
-    }
+    weeks.push(`
+      <section class="week">
+        <h2>${dateFormat.format(week)} – ${dateFormat.format(lastDay)}</h2>
+        <div class="days">${days.join("")}</div>
+      </section>`);
   }
   timeline.innerHTML = weeks.join("");
 }
@@ -78,6 +71,7 @@ function render() {
 function updateHistoryButtons() {
   undoButton.disabled = !blockHistory.canUndo();
   redoButton.disabled = !blockHistory.canRedo();
+  clearHistoryButton.disabled = undoButton.disabled && redoButton.disabled;
 }
 
 const cancelBlockDrag = enableBlockDragging(timeline, (id, fromDate, toDate, beforeId) => {
@@ -114,10 +108,18 @@ function stepHistory(redo) {
 
 undoButton.addEventListener("click", () => stepHistory(false));
 redoButton.addEventListener("click", () => stepHistory(true));
+enableActionsToolbox(document.querySelector(".toolbar"), clearHistoryDialog);
+clearHistoryDialog.querySelector('[value="clear"]').addEventListener("click", () => {
+  clearHistoryDialog.hidePopover();
+  cancelBlockDrag();
+  blockHistory.clear();
+  updateHistoryButtons();
+  document.querySelector(".export").focus();
+});
 window.addEventListener("keydown", event => {
   const isUndoKey = event.code === "KeyZ" || event.key.toLowerCase() === "z";
   if (event.defaultPrevented || event.isComposing || event.repeat || !event.ctrlKey ||
-      event.altKey || event.metaKey || !isUndoKey) return;
+      event.altKey || event.metaKey || !isUndoKey || clearHistoryDialog.matches(":popover-open")) return;
   if (event.target.isContentEditable || event.target.closest?.("input, textarea, select")) return;
 
   if (stepHistory(event.shiftKey)) event.preventDefault();

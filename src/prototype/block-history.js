@@ -1,6 +1,6 @@
 function createBlockHistory(blocksByDate) {
   const storageKey = "dayblocks.prototype.history.v1";
-  const blockIds = new Set([...blocksByDate.values()].flatMap(blocks => blocks.map(block => block.id)));
+  const blocksById = new Map([...blocksByDate.values()].flatMap(blocks => blocks.map(block => [block.id, block])));
 
   function read(key) {
     try {
@@ -10,17 +10,35 @@ function createBlockHistory(blocksByDate) {
     }
   }
 
+  function restoreOrder(order) {
+    if (!Array.isArray(order) || order.length !== blocksByDate.size) return false;
+    const restored = new Map();
+    const remaining = new Set(blocksById.keys());
+    for (const entry of order) {
+      if (!Array.isArray(entry)) return false;
+      const [date, ids] = entry;
+      if (!blocksByDate.has(date) || restored.has(date) || !Array.isArray(ids)) return false;
+      if (!ids.every(id => remaining.delete(id))) return false;
+      restored.set(date, ids.map(id => blocksById.get(id)));
+    }
+    if (remaining.size) return false;
+    for (const [date, blocks] of restored) blocksByDate.set(date, blocks);
+    return true;
+  }
+
   const saved = read(storageKey);
   const validHistory = Array.isArray(saved?.initialCompleted) && Array.isArray(saved.actions) &&
-    Number.isInteger(saved.cursor) && saved.cursor >= 0 && saved.cursor <= saved.actions.length;
+    Number.isInteger(saved.cursor) && saved.cursor >= 0 && saved.cursor <= saved.actions.length &&
+    (saved.initialOrder === undefined || restoreOrder(saved.initialOrder));
   const previous = validHistory ? saved.initialCompleted : read("dayblocks.prototype.completed");
-  const initialCompleted = Array.isArray(previous) ? previous.filter(id => blockIds.has(id)) : [];
+  let initialCompleted = Array.isArray(previous) ? previous.filter(id => blocksById.has(id)) : [];
+  let initialOrder = validHistory ? saved.initialOrder : undefined;
   const completed = new Set(initialCompleted);
   const actions = validHistory ? saved.actions : [];
   let cursor = 0;
 
   function apply(action, forward) {
-    if (!blockIds.has(action?.id)) return false;
+    if (!blocksById.has(action?.id)) return false;
     if (action.type === "completion") {
       if (typeof action.before !== "boolean" || typeof action.after !== "boolean") return false;
       const done = forward ? action.after : action.before;
@@ -50,7 +68,7 @@ function createBlockHistory(blocksByDate) {
 
   function save() {
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ initialCompleted, actions, cursor }));
+      localStorage.setItem(storageKey, JSON.stringify({ initialCompleted, initialOrder, actions, cursor }));
     } catch {
       // History still works in memory if browser storage is unavailable.
     }
@@ -69,6 +87,13 @@ function createBlockHistory(blocksByDate) {
     isComplete: id => completed.has(id),
     canUndo: () => cursor > 0,
     canRedo: () => cursor < actions.length,
+    clear() {
+      initialCompleted = [...completed];
+      initialOrder = [...blocksByDate].map(([date, blocks]) => [date, blocks.map(block => block.id)]);
+      actions.length = 0;
+      cursor = 0;
+      save();
+    },
     toggle(id) {
       const before = completed.has(id);
       record({ type: "completion", id, before, after: !before });

@@ -9,6 +9,7 @@
   background-size: auto, auto, 24px 24px;
   background-repeat: no-repeat, no-repeat, repeat;
   color: #f0f1f4;
+  scrollbar-color: #626b81 #161821;
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; isolation: isolate; }

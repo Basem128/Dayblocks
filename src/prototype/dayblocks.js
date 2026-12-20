@@ -9,6 +9,21 @@ const timeline = document.querySelector("#timeline");
 const filters = document.querySelectorAll("[data-exams-only]");
 const completionKey = "dayblocks.prototype.completed";
 const completedBlocks = new Set();
+const blocksByDate = new Map();
+
+for (const date of new Set([...Object.keys(study), ...Object.keys(exams)])) {
+  const studyBlocks = (study[date] ?? []).map((block, index) => ({
+    ...block, id: `${date}:study:${index}`,
+  }));
+  const examBlocks = (exams[date] ?? []).map((block, index) => ({
+    ...block, id: `${date}:exam:${index}`, exam: true,
+  }));
+  blocksByDate.set(date, [
+    ...studyBlocks.filter(block => !block.afterExam),
+    ...examBlocks,
+    ...studyBlocks.filter(block => block.afterExam),
+  ]);
+}
 
 try {
   const saved = JSON.parse(localStorage.getItem(completionKey));
@@ -27,34 +42,27 @@ function blockButton(id, className, subject, detail, attributes = "") {
   </button>`;
 }
 
-function render(examsOnly, animateEntrance = false) {
+function render(examsOnly) {
   const weeks = [];
-  let examOrder = 0;
   for (let week = start; week <= end; week += 7 * dayMs) {
     const lastDay = Math.min(end, week + 6 * dayMs);
     const days = [];
     for (let timestamp = week; timestamp <= lastDay; timestamp += dayMs) {
       const date = new Date(timestamp);
       const key = date.toISOString().slice(0, 10);
-      const dayExams = exams[key] ?? [];
-      if (examsOnly && !dayExams.length) continue;
-      const dayStudy = study[key] ?? [];
-      const studyBeforeExams = [];
-      const studyAfterExams = [];
-      dayStudy.forEach(({ subject, task, finalReview, afterExam }, index) => {
-        const group = afterExam ? studyAfterExams : studyBeforeExams;
-        group.push(blockButton(`${key}:study:${index}`, finalReview ? "study study--final" : "study", subject, task));
-      });
-      const examBlocks = dayExams.map(({ subject, time }, index) => {
-        const className = animateEntrance ? "exam exam--enter" : "exam";
-        const attributes = animateEntrance ? `style="--exam-order: ${examOrder++}"` : "";
-        return blockButton(`${key}:exam:${index}`, className, subject, time, `lang="en" dir="ltr" ${attributes}`);
+      const dayBlocks = blocksByDate.get(key) ?? [];
+      if (examsOnly && !dayBlocks.some(block => block.exam)) continue;
+      const buttons = dayBlocks.map(({ id, subject, task, time, finalReview, exam }) => {
+        if (!exam) {
+          return blockButton(id, finalReview ? "study study--final" : "study", subject, task);
+        }
+        return blockButton(id, "exam", subject, time, 'lang="en" dir="ltr"');
       }).join("");
       days.push(`
         <article class="day">
           <h3>${weekdayFormat.format(date)}</h3>
           <time class="date" datetime="${key}">${dateFormat.format(date)}</time>
-              <div class="blocks">${studyBeforeExams.join("")}${examBlocks}${studyAfterExams.join("")}</div>
+          <div class="blocks" data-date="${key}">${buttons}</div>
         </article>`);
     }
     if (days.length) {
@@ -76,8 +84,19 @@ function render(examsOnly, animateEntrance = false) {
   timeline.innerHTML = weeks.join("");
 }
 
+const cancelBlockDrag = enableBlockDragging(timeline, (id, fromDate, toDate, beforeId) => {
+  const from = blocksByDate.get(fromDate);
+  const to = blocksByDate.get(toDate) ?? [];
+  const [block] = from.splice(from.findIndex(item => item.id === id), 1);
+  const index = beforeId ? to.findIndex(item => item.id === beforeId) : to.length;
+  to.splice(index, 0, block);
+  blocksByDate.set(toDate, to);
+  render(timeline.dataset.view === "exams");
+});
+
 for (const filter of filters) {
   filter.addEventListener("click", () => {
+    cancelBlockDrag();
     for (const button of filters) button.setAttribute("aria-pressed", String(button === filter));
     render(filter.dataset.examsOnly === "true");
   });
@@ -99,7 +118,7 @@ timeline.addEventListener("click", (event) => {
   }
 });
 
-render(false, true);
+render(false);
 document.querySelector(".export").addEventListener("click", async () => {
   await document.fonts.ready;
   window.print();

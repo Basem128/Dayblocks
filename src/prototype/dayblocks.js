@@ -11,6 +11,7 @@ const redoButton = document.querySelector('[data-history="redo"]');
 const clearHistoryButton = document.querySelector('[data-history="clear"]');
 const clearHistoryDialog = document.querySelector(".history-dialog");
 const blocksByDate = new Map();
+let todayTimer;
 
 for (let timestamp = start; timestamp <= end; timestamp += dayMs) {
   const date = new Date(timestamp).toISOString().slice(0, 10);
@@ -28,6 +29,34 @@ for (let timestamp = start; timestamp <= end; timestamp += dayMs) {
 }
 
 const blockHistory = createBlockHistory(blocksByDate);
+
+function refreshTodayHighlight() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const day = now.getDate();
+  const tomorrow = new Date(year, month, day + 1);
+  clearTimeout(todayTimer);
+  todayTimer = setTimeout(refreshTodayHighlight, tomorrow - now);
+
+  const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  for (const date of timeline.querySelectorAll(".day > time")) {
+    const isToday = date.dateTime === key;
+    if (isToday) date.setAttribute("aria-current", "date");
+    else date.removeAttribute("aria-current");
+
+    const card = date.parentElement;
+    const existing = card.querySelector(".today-beams");
+    if (!isToday) {
+      existing?.remove();
+    } else if (!existing) {
+      const beams = document.createElement("span");
+      beams.className = "today-beams";
+      beams.setAttribute("aria-hidden", "true");
+      card.append(beams);
+    }
+  }
+}
 
 function blockButton(id, className, subject, detail, attributes = "") {
   return `<button type="button" class="${className}" data-block-id="${id}"
@@ -66,6 +95,7 @@ function render() {
       </section>`);
   }
   timeline.innerHTML = weeks.join("");
+  refreshTodayHighlight();
 }
 
 function updateHistoryButtons() {
@@ -126,6 +156,7 @@ window.addEventListener("keydown", event => {
 });
 
 render();
+window.addEventListener("focus", refreshTodayHighlight);
 updateHistoryButtons();
 document.querySelector(".export").addEventListener("click", async () => {
   await document.fonts.ready;

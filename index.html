@@ -68,6 +68,13 @@
     </header>
     <div id="timeline"></div>
   </main>
+  <dialog id="day-detail" class="day-detail" aria-labelledby="focused-day-title">
+    <div class="day-detail-stage">
+      <svg class="day-detail-threads" aria-hidden="true"></svg>
+      <div class="day-detail-source"></div>
+      <div class="day-detail-panels"></div>
+    </div>
+  </dialog>
   <section id="clear-history-card" class="history-dialog" popover="auto" role="dialog"
     aria-labelledby="clear-history-title" aria-describedby="clear-history-description">
     <svg class="history-dialog-connection" aria-hidden="true">
@@ -87,6 +94,7 @@
   <script src="src/prototype/block-drag.js"></script>
   <script src="src/prototype/block-history.js"></script>
   <script src="src/prototype/actions-toolbox.js"></script>
+  <script src="src/prototype/day-detail.js"></script>
   <script src="src/prototype/dayblocks.js"></script>
 </body>
 </html>

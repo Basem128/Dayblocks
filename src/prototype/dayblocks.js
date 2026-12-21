@@ -40,7 +40,7 @@ function refreshTodayHighlight() {
   todayTimer = setTimeout(refreshTodayHighlight, tomorrow - now);
 
   const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  for (const date of timeline.querySelectorAll(".day > time")) {
+  for (const date of document.querySelectorAll(".day > time")) {
     const isToday = date.dateTime === key;
     if (isToday) date.setAttribute("aria-current", "date");
     else date.removeAttribute("aria-current");
@@ -83,7 +83,7 @@ function render() {
       }).join("");
       days.push(`
         <article class="day">
-          <h3>${weekdayFormat.format(date)}</h3>
+          <h3><button type="button" class="open-day" aria-haspopup="dialog">${weekdayFormat.format(date)}</button></h3>
           <time class="date" datetime="${key}">${dateFormat.format(date)}</time>
           <div class="blocks" data-date="${key}">${buttons}</div>
         </article>`);
@@ -94,6 +94,7 @@ function render() {
         <div class="days">${days.join("")}</div>
       </section>`);
   }
+  document.querySelector("#day-detail").close();
   timeline.innerHTML = weeks.join("");
   refreshTodayHighlight();
 }
@@ -129,8 +130,9 @@ function stepHistory(redo) {
     render();
     if (focusedId) timeline.querySelector(`[data-block-id="${CSS.escape(focusedId)}"]`)?.focus({ preventScroll: true });
   } else {
-    const block = timeline.querySelector(`[data-block-id="${CSS.escape(action.id)}"]`);
-    block?.setAttribute("aria-pressed", String(blockHistory.isComplete(action.id)));
+    for (const block of document.querySelectorAll(`[data-block-id="${CSS.escape(action.id)}"]`)) {
+      block.setAttribute("aria-pressed", String(blockHistory.isComplete(action.id)));
+    }
   }
   updateHistoryButtons();
   return true;
@@ -156,6 +158,7 @@ window.addEventListener("keydown", event => {
 });
 
 render();
+enableDayDetail(timeline, document.querySelector("#day-detail"));
 window.addEventListener("focus", refreshTodayHighlight);
 updateHistoryButtons();
 document.querySelector(".export").addEventListener("click", async () => {

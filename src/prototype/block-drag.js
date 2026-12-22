@@ -109,7 +109,7 @@ function enableBlockDragging(timeline, moveBlock) {
 
   timeline.addEventListener("pointerdown", event => {
     const block = event.target.closest("[data-block-id]");
-    if (!block || press || !event.isPrimary || event.button !== 0) return;
+    if (timeline.hasAttribute("data-blocks-locked") || !block || press || !event.isPrimary || event.button !== 0) return;
     const { clientX: x, clientY: y, pointerId } = event;
     const bounds = block.getBoundingClientRect();
     press = {

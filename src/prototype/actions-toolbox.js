@@ -17,20 +17,20 @@ function enableActionsToolbox(toolbar, confirmation) {
   function drawConnections() {
     frame = 0;
     const origin = branches.getBoundingClientRect();
-    const [pdf, undo, redo, clear] = buttons.map(button => button.getBoundingClientRect());
+    const [lock, pdf, undo, redo, clear] = buttons.map(button => button.getBoundingClientRect());
     const start = trigger.getBoundingClientRect();
     if (compact.matches) {
       const center = bounds => bounds.left + bounds.width / 2 - origin.left;
       const x = center(start);
       const y = start.bottom - origin.top;
-      [undo, redo, clear, pdf].forEach((button, index) => {
+      [undo, redo, clear, lock, pdf].forEach((button, index) => {
         const endX = center(button);
         const endY = button.top - origin.top;
         const bend = (y + endY) / 2;
         paths[index].setAttribute("d", `M${x} ${y}C${x} ${bend} ${endX} ${bend} ${endX} ${endY}`);
       });
     } else {
-      const links = [[start, pdf], [start, undo], [undo, redo], [start, clear]];
+      const links = [[start, lock], [start, pdf], [start, undo], [undo, redo], [start, clear]];
 
       links.forEach(([from, to], index) => {
         const x1 = from.right - origin.left - 1;
@@ -60,7 +60,7 @@ function enableActionsToolbox(toolbar, confirmation) {
       return;
     }
 
-    const slot = slots[3];
+    const slot = slots.at(-1);
     const panelRect = panel.getBoundingClientRect();
     const restX = panelRect.left + panel.clientLeft + slot.offsetLeft + (parseFloat(slot.style.getPropertyValue("--action-x")) || 0);
     const restY = panelRect.top + panel.clientTop + slot.offsetTop - panel.scrollTop + (parseFloat(slot.style.getPropertyValue("--action-y")) || 0);

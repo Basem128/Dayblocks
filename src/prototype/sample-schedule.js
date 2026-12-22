@@ -7,6 +7,22 @@ const exams = {
   "2026-12-31": [{ subject: "Chinese 101", time: "11:30 AM – 1:30 PM" }],
   "2027-01-02": [{ subject: "Math 211", time: "11:30 AM – 1:30 PM" }],
 };
+const sampleProgress = {
+  completed: [
+    "2026-12-18:study:0",
+    "2026-12-19:study:0",
+    "2026-12-20:study:0",
+    "2026-12-20:study:1",
+    "2026-12-21:study:0",
+    "2026-12-19:study:1",
+  ],
+  placements: [
+    { id: "2026-12-19:study:1", date: "2026-12-22", index: 0 },
+    { id: "2026-12-21:study:1", date: "2026-12-22", index: 1 },
+    { id: "2026-12-22:study:0", date: "2026-12-24", index: 2 },
+    { id: "2026-12-22:study:1", date: "2026-12-26", index: 2 },
+  ],
+};
 const study = {
   "2026-12-18": [
     { subject: "ITCS 222", task: "Chapter 11 revision · Part 1 of 2" },

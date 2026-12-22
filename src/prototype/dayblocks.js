@@ -28,7 +28,7 @@ for (let timestamp = start; timestamp <= end; timestamp += dayMs) {
   ]);
 }
 
-const blockHistory = createBlockHistory(blocksByDate);
+const blockHistory = createBlockHistory(blocksByDate, sampleProgress);
 
 function refreshTodayHighlight() {
   const now = new Date();
@@ -109,6 +109,16 @@ const cancelBlockDrag = enableBlockDragging(timeline, (id, fromDate, toDate, bef
   if (!blockHistory.move(id, fromDate, toDate, beforeId)) return;
   render();
   updateHistoryButtons();
+});
+
+const lockBlocksButton = document.querySelector("#lock-blocks");
+lockBlocksButton.addEventListener("click", () => {
+  const locked = timeline.toggleAttribute("data-blocks-locked");
+  if (locked) cancelBlockDrag();
+  lockBlocksButton.toggleAttribute("data-locked", locked);
+  const label = locked ? "Locked Blocks" : "Unlocked Blocks";
+  lockBlocksButton.querySelector(".action-label").textContent = label;
+  lockBlocksButton.title = label;
 });
 
 timeline.addEventListener("click", (event) => {

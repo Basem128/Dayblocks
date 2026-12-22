@@ -148,7 +148,7 @@ body:has(.history-dialog[data-side="above"]:popover-open) .action-slot:has(> [da
   border: 1px dashed #8299c965;
   border-radius: 8px;
 }
-.action-slot:is(:first-of-type, :last-of-type) { grid-column: 1 / -1; }
+.action-slot:has(:where(#lock-blocks, .export, [data-history="clear"])) { grid-column: 1 / -1; }
 .action-slot button {
   width: 100%;
   height: 100%;
@@ -163,7 +163,10 @@ body:has(.history-dialog[data-side="above"]:popover-open) .action-slot:has(> [da
   pointer-events: none;
 }
 .action-slot button:disabled svg { color: inherit; }
-.action-slot:not(:first-of-type, :last-of-type) button { justify-content: center; gap: 4px; padding-inline: 5px; }
+.action-slot :is([data-history="undo"], [data-history="redo"]) { justify-content: center; gap: 4px; padding-inline: 5px; }
+#lock-blocks .lock-closed { opacity: 0; transform: translateY(-2px); }
+#lock-blocks[data-locked] .lock-closed { opacity: 1; transform: none; }
+#lock-blocks[data-locked] .lock-open { opacity: 0; transform: translateY(2px); }
 .toolbar button:enabled:active { translate: 0 1px; }
 @keyframes float-action {
   0%, 100% { translate: 0 0; }
@@ -171,6 +174,7 @@ body:has(.history-dialog[data-side="above"]:popover-open) .action-slot:has(> [da
   70% { translate: calc(-1 * var(--drift-x, 3px)) var(--drift-y, 3px); }
 }
 @media (prefers-reduced-motion: no-preference) {
+  #lock-blocks :is(.lock-closed, .lock-open) { transition: opacity 150ms ease, transform 200ms ease; }
   .actions-trigger svg { transition: transform 330ms cubic-bezier(.24, .72, .3, 1.22); }
   .toolbox-lid { transition: transform 200ms ease-out; }
   .actions-trigger[aria-expanded="true"] .toolbox-lid { transition-delay: 100ms; }
@@ -189,6 +193,7 @@ body:has(.history-dialog[data-side="above"]:popover-open) .action-slot:has(> [da
   .actions-branches path:nth-child(2), .action-slot:nth-of-type(2) { --stagger: 55ms; }
   .actions-branches path:nth-child(3), .action-slot:nth-of-type(3) { --stagger: 110ms; }
   .actions-branches path:nth-child(4), .action-slot:nth-of-type(4) { --stagger: 165ms; }
+  .actions-branches path:nth-child(5), .action-slot:nth-of-type(5) { --stagger: 220ms; }
   .actions-trigger[aria-expanded="true"] + .actions-panel { transition-delay: 0s; }
   .actions-trigger[aria-expanded="true"] + .actions-panel .actions-branches path {
     stroke-dashoffset: 0;
@@ -235,7 +240,7 @@ body:has(.history-dialog[data-side="above"]:popover-open) .action-slot:has(> [da
     width: min(272px, 100%);
     margin-inline: auto;
     height: 0;
-    grid-template-columns: repeat(4, var(--action-size));
+    grid-template-columns: repeat(5, var(--action-size));
     grid-template-rows: 44px;
     justify-content: space-between;
     gap: 0;
@@ -248,7 +253,8 @@ body:has(.history-dialog[data-side="above"]:popover-open) .action-slot:has(> [da
   .action-slot:has([data-history="undo"]) { grid-area: 1 / 1; }
   .action-slot:has([data-history="redo"]) { grid-area: 1 / 2; }
   .action-slot:has([data-history="clear"]) { grid-area: 1 / 3; }
-  .action-slot:has(.export) { grid-area: 1 / 4; }
+  .action-slot:has(#lock-blocks) { grid-area: 1 / 4; }
+  .action-slot:has(.export) { grid-area: 1 / 5; }
   .actions-panel > .action-slot { width: var(--action-size); margin-top: 42px; height: 44px; }
   .action-slot:nth-of-type(n) button { justify-content: center; padding: 0; }
   .action-slot button svg { width: 18px; height: 18px; }
@@ -744,6 +750,7 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
   background-size: var(--highlight-width, 0%) 100%, var(--completion-width, 0%) 100%;
 }
 .blocks button[data-block-id] { touch-action: pinch-zoom; user-select: none; }
+#timeline[data-blocks-locked] .blocks button[data-block-id] { touch-action: auto; }
 .blocks .drag-source {
   position: absolute;
   opacity: 0;

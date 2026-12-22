@@ -1,4 +1,4 @@
-function createBlockHistory(blocksByDate) {
+function createBlockHistory(blocksByDate, sampleProgress) {
   const storageKey = "dayblocks.prototype.history.v1";
   const blocksById = new Map([...blocksByDate.values()].flatMap(blocks => blocks.map(block => [block.id, block])));
 
@@ -31,7 +31,9 @@ function createBlockHistory(blocksByDate) {
     Number.isInteger(saved.cursor) && saved.cursor >= 0 && saved.cursor <= saved.actions.length &&
     (saved.initialOrder === undefined || restoreOrder(saved.initialOrder));
   const previous = validHistory ? saved.initialCompleted : read("dayblocks.prototype.completed");
-  let initialCompleted = Array.isArray(previous) ? previous.filter(id => blocksById.has(id)) : [];
+  const useSampleProgress = !validHistory && !Array.isArray(previous);
+  const startingCompleted = useSampleProgress ? sampleProgress.completed : previous;
+  let initialCompleted = startingCompleted.filter(id => blocksById.has(id));
   let initialOrder = validHistory ? saved.initialOrder : undefined;
   const completed = new Set(initialCompleted);
   const actions = validHistory ? saved.actions : [];
@@ -61,7 +63,19 @@ function createBlockHistory(blocksByDate) {
     return true;
   }
 
-  if (validHistory) {
+  function snapshotOrder() {
+    return [...blocksByDate].map(([date, blocks]) => [date, blocks.map(block => block.id)]);
+  }
+
+  if (useSampleProgress) {
+    for (const { id, date, index } of sampleProgress.placements) {
+      const fromDate = id.slice(0, 10);
+      const source = blocksByDate.get(fromDate);
+      const sourceIndex = source.findIndex(block => block.id === id);
+      apply({ type: "move", id, from: { date: fromDate, index: sourceIndex }, to: { date, index } }, true);
+    }
+    initialOrder = snapshotOrder();
+  } else if (validHistory) {
     while (cursor < saved.cursor && apply(actions[cursor], true)) cursor++;
     if (cursor < saved.cursor) actions.length = cursor;
   }
@@ -89,7 +103,7 @@ function createBlockHistory(blocksByDate) {
     canRedo: () => cursor < actions.length,
     clear() {
       initialCompleted = [...completed];
-      initialOrder = [...blocksByDate].map(([date, blocks]) => [date, blocks.map(block => block.id)]);
+      initialOrder = snapshotOrder();
       actions.length = 0;
       cursor = 0;
       save();

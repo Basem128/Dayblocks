@@ -9,6 +9,7 @@ function enableActionsToolbox(toolbar, confirmation) {
   const confirmationLine = confirmation.querySelector(".history-dialog-connection path");
   const confirmationDot = confirmation.querySelector(".history-dialog-connection circle");
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+  const compact = matchMedia("(max-width: 580px)");
   let frame = 0;
   let dismissingFromPage = false;
   let confirmationMotion = null;
@@ -18,19 +19,33 @@ function enableActionsToolbox(toolbar, confirmation) {
     const origin = branches.getBoundingClientRect();
     const [pdf, undo, redo, clear] = buttons.map(button => button.getBoundingClientRect());
     const start = trigger.getBoundingClientRect();
-    const links = [[start, pdf], [start, undo], [undo, redo], [start, clear]];
+    if (compact.matches) {
+      const center = bounds => bounds.left + bounds.width / 2 - origin.left;
+      const x = center(start);
+      const y = start.bottom - origin.top;
+      [undo, redo, clear, pdf].forEach((button, index) => {
+        const endX = center(button);
+        const endY = button.top - origin.top;
+        const bend = (y + endY) / 2;
+        paths[index].setAttribute("d", `M${x} ${y}C${x} ${bend} ${endX} ${bend} ${endX} ${endY}`);
+      });
+    } else {
+      const links = [[start, pdf], [start, undo], [undo, redo], [start, clear]];
 
-    links.forEach(([from, to], index) => {
-      const x1 = from.right - origin.left - 1;
-      const x2 = to.left - origin.left + 1;
-      const y1 = from.top + from.height / 2 - origin.top;
-      const y2 = to.top + to.height / 2 - origin.top;
-      const middle = x1 + (x2 - x1) * 0.55;
-      paths[index].setAttribute("d", `M${x1} ${y1}C${middle} ${y1} ${middle} ${y2} ${x2} ${y2}`);
-    });
-    if (confirmationMotion && getComputedStyle(confirmation).display !== "none") positionConfirmation(clear);
+      links.forEach(([from, to], index) => {
+        const x1 = from.right - origin.left - 1;
+        const x2 = to.left - origin.left + 1;
+        const y1 = from.top + from.height / 2 - origin.top;
+        const y2 = to.top + to.height / 2 - origin.top;
+        const middle = x1 + (x2 - x1) * 0.55;
+        paths[index].setAttribute("d", `M${x1} ${y1}C${middle} ${y1} ${middle} ${y2} ${x2} ${y2}`);
+      });
+    }
+    const confirmationVisible = confirmationMotion && getComputedStyle(confirmation).display !== "none";
+    if (confirmationVisible) positionConfirmation(clear);
 
-    if (motion.matches && getComputedStyle(panel).visibility === "visible") {
+    const panelMoving = getComputedStyle(panel).visibility === "visible";
+    if (motion.matches && (confirmationVisible || panelMoving)) {
       frame = requestAnimationFrame(drawConnections);
     }
   }
@@ -47,8 +62,8 @@ function enableActionsToolbox(toolbar, confirmation) {
 
     const slot = slots[3];
     const panelRect = panel.getBoundingClientRect();
-    const restX = panelRect.left + slot.offsetLeft + (parseFloat(slot.style.getPropertyValue("--action-x")) || 0);
-    const restY = panelRect.top + slot.offsetTop + (parseFloat(slot.style.getPropertyValue("--action-y")) || 0);
+    const restX = panelRect.left + panel.clientLeft + slot.offsetLeft + (parseFloat(slot.style.getPropertyValue("--action-x")) || 0);
+    const restY = panelRect.top + panel.clientTop + slot.offsetTop - panel.scrollTop + (parseFloat(slot.style.getPropertyValue("--action-y")) || 0);
     const center = restX + anchor.width / 2;
     const roomBelow = viewport.clientHeight - inset - restY - anchor.height;
     const roomAbove = restY - inset;
@@ -82,11 +97,12 @@ function enableActionsToolbox(toolbar, confirmation) {
   }
 
   function centerActions() {
+    if (compact.matches) return;
     const available = document.documentElement.clientWidth - trigger.getBoundingClientRect().right;
     panel.style.setProperty("--actions-gap", `${Math.max(22, (available - panel.offsetWidth) / 2)}px`);
   }
 
-  const resetPositions = enableActionDragging(panel, trigger, slots, motion, refreshConnections);
+  const resetPositions = enableActionDragging(panel, trigger, slots, motion, compact, refreshConnections);
 
   toolbar.addEventListener("pointerdown", event => {
     const button = event.target.closest("button:enabled");
@@ -108,10 +124,13 @@ function enableActionsToolbox(toolbar, confirmation) {
     const open = panel.inert;
     if (open) centerActions();
     if (open && motion.matches) {
+      const amplitude = compact.matches ? 1.5 : 2;
+      const spread = compact.matches ? 0.5 : 2;
       for (const slot of slots) {
         const direction = Math.random() < 0.5 ? -1 : 1;
-        slot.style.setProperty("--drift-x", `${direction * (2 + Math.random() * 2)}px`);
-        slot.style.setProperty("--drift-y", `${2 + Math.random() * 2}px`);
+        const driftX = compact.matches ? 0 : direction * (amplitude + Math.random() * spread);
+        slot.style.setProperty("--drift-x", `${driftX}px`);
+        slot.style.setProperty("--drift-y", `${amplitude + Math.random() * spread}px`);
         slot.style.setProperty("--drift-time", `${3 + Math.random() * 1.5}s`);
       }
     }
@@ -121,7 +140,7 @@ function enableActionsToolbox(toolbar, confirmation) {
       if (confirmation.matches(":popover-open")) confirmation.hidePopover();
       resetPositions();
     }
-    refreshConnections();
+    if (!frame) drawConnections();
   });
   confirmation.addEventListener("beforetoggle", event => {
     if (event.newState !== "open") return;
@@ -132,7 +151,7 @@ function enableActionsToolbox(toolbar, confirmation) {
       speed: 1.3 + Math.random() * 0.5,
     };
     requestAnimationFrame(() => {
-      if (confirmation.matches(":popover-open")) positionConfirmation(buttons[3].getBoundingClientRect());
+      if (confirmation.matches(":popover-open")) refreshConnections();
     });
   });
   window.addEventListener("pointerdown", event => {
@@ -147,6 +166,7 @@ function enableActionsToolbox(toolbar, confirmation) {
     event.stopImmediatePropagation();
   }, true);
   window.addEventListener("scroll", refreshConnections, { passive: true });
+  panel.addEventListener("scroll", refreshConnections, { passive: true });
 
   window.addEventListener("resize", () => {
     if (!panel.inert) centerActions();
@@ -155,7 +175,7 @@ function enableActionsToolbox(toolbar, confirmation) {
   motion.addEventListener("change", refreshConnections);
 }
 
-function enableActionDragging(panel, trigger, slots, motion, updateConnections) {
+function enableActionDragging(panel, trigger, slots, motion, compact, updateConnections) {
   const guide = panel.querySelector(".actions-drag-area");
   let press = null;
   let suppressClick = false;
@@ -248,7 +268,7 @@ function enableActionDragging(panel, trigger, slots, motion, updateConnections) 
 
   panel.addEventListener("pointerdown", event => {
     const slot = event.target.closest(".action-slot");
-    if (!slot || press || !event.isPrimary || event.button !== 0) return;
+    if (compact.matches || !slot || press || !event.isPrimary || event.button !== 0) return;
     const rect = slot.getBoundingClientRect();
     slot.classList.add("is-held");
     const drag = {

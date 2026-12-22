@@ -4,7 +4,8 @@ function enableDayDetail(timeline, dialog) {
   const panels = dialog.querySelector(".day-detail-panels");
   const threads = dialog.querySelector(".day-detail-threads");
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
-  const narrow = matchMedia("(max-width: 640px)");
+  const narrow = matchMedia("(max-width: 800px)");
+  const mountNotes = createBlockNotes();
   const details = new Map();
   let frame;
   let originalDay;
@@ -76,6 +77,10 @@ function enableDayDetail(timeline, dialog) {
     updateLayout();
   }
 
+  function sizeExpandedCard(card) {
+    card.style.setProperty("--expanded-day-height", `${source.firstElementChild.offsetHeight}px`);
+  }
+
   function showBlock(trigger) {
     const id = trigger.dataset.detailFor;
     if (details.has(id)) {
@@ -95,11 +100,29 @@ function enableDayDetail(timeline, dialog) {
     card.style.setProperty("--drift-third", `${x * .2}px ${y * .65}px`);
     card.innerHTML = `<div class="day-block-summary"><h3></h3><p></p></div>
       <button type="button" class="day-detail-chevron expand-block" aria-label="Expand details" aria-expanded="false">${chevronIcon}</button>
-      <div class="day-block-placeholder" aria-hidden="true" hidden>×</div>`;
+      <div class="day-block-notes" hidden>
+        <div class="block-note-actions">
+          <button type="button" data-add-entry="note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 21H5V3h14v12zm0 0v-6h6M8 8h8m-8 4h5"/></svg>
+            <span>Add a<br> note</span>
+          </button>
+          <button type="button" data-add-entry="todo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
+            <span>Add a<br> to-do</span>
+          </button>
+          <button type="button" class="edit-block-notes" aria-pressed="false" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 4v5m4-5v5"/></svg>
+            <span>Edit<br>mode</span>
+          </button>
+        </div>
+        <div class="block-note-list"></div>
+      </div>`;
     card.querySelector("h3").textContent = block.querySelector("strong").textContent;
     card.querySelector("p").textContent = block.querySelector("span").textContent;
     const expand = card.querySelector(".expand-block");
     const summary = card.querySelector(".day-block-summary");
+    const notes = card.querySelector(".day-block-notes");
+    mountNotes(notes, id);
     let expansion;
     let textMotion;
     expand.addEventListener("click", () => {
@@ -113,7 +136,8 @@ function enableDayDetail(timeline, dialog) {
       }
       expand.setAttribute("aria-expanded", String(!expanded));
       expand.setAttribute("aria-label", expanded ? "Expand details" : "Collapse details");
-      card.querySelector(".day-block-placeholder").hidden = expanded;
+      if (!expanded) sizeExpandedCard(card);
+      notes.hidden = expanded;
       if (motion.matches) {
         const height = card.offsetHeight;
         card.style.height = `${before.height}px`;
@@ -128,7 +152,7 @@ function enableDayDetail(timeline, dialog) {
         textMotion = summary.animate([
           { transform: `translateY(${textShift}px)` }, { transform: "none" },
         ], { duration: 340, easing: "cubic-bezier(.2,.75,.3,1)" });
-        if (!expanded) card.querySelector(".day-block-placeholder").animate([
+        if (!expanded) notes.animate([
           { opacity: 0, translate: "0 -8px" }, { opacity: 1, translate: "0 0" },
         ], {
           duration: 270, easing: "ease-out",
@@ -139,7 +163,7 @@ function enableDayDetail(timeline, dialog) {
     for (const { card: existing } of details.values()) {
       existing.querySelector(".expand-block").setAttribute("aria-expanded", "false");
       existing.querySelector(".expand-block").setAttribute("aria-label", "Expand details");
-      existing.querySelector(".day-block-placeholder").hidden = true;
+      existing.querySelector(".day-block-notes").hidden = true;
     }
 
     const thread = document.createElementNS(threads.namespaceURI, "path");
@@ -259,6 +283,10 @@ function enableDayDetail(timeline, dialog) {
     source.replaceChildren();
     updateLayout();
   });
+  new ResizeObserver(() => {
+    const expanded = panels.querySelector('.expand-block[aria-expanded="true"]')?.parentElement;
+    if (dialog.open && expanded) sizeExpandedCard(expanded);
+  }).observe(source);
   window.addEventListener("resize", () => { if (dialog.open) trimDetails(); });
   dialog.addEventListener("scroll", () => { if (!frame && details.size) drawThreads(); }, { passive: true });
 }

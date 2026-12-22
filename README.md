@@ -14,4 +14,12 @@ Click a day to bring it forward, then use a block’s arrow to open its connecte
 
 ![Thursday’s day view with four connected block details](docs/dayblocks-day-view.png)
 
+---
+
+### Notes and to-dos
+
+Expand a block’s details to add notes and checkable to-dos. Use Edit mode to remove entries.
+
+![Expanded English 219 block with notes, to-dos, and an Edit mode button](docs/dayblocks-block-notes.png)
+
 To try the prototype locally, open [`index.html`](index.html) in your browser.

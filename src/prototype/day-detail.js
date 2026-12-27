@@ -1,4 +1,4 @@
-function enableDayDetail(timeline, dialog) {
+function enableDayDetail(timeline, dialog, saveBlockText) {
   const stage = dialog.querySelector(".day-detail-stage");
   const source = dialog.querySelector(".day-detail-source");
   const panels = dialog.querySelector(".day-detail-panels");
@@ -9,6 +9,7 @@ function enableDayDetail(timeline, dialog) {
   const details = new Map();
   let frame;
   let originalDay;
+  let lastBackdropTap;
   const chevronIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
   function capacity() {
@@ -98,31 +99,60 @@ function enableDayDetail(timeline, dialog) {
     card.style.setProperty("--drift-first", `${x * .6}px ${y * .2}px`);
     card.style.setProperty("--drift-second", `${x}px ${y}px`);
     card.style.setProperty("--drift-third", `${x * .2}px ${y * .65}px`);
-    card.innerHTML = `<div class="day-block-summary"><h3></h3><p></p></div>
+    card.innerHTML = `<div class="day-block-summary">
+        <h3></h3><p></p>
+        <div class="block-summary-editor" hidden>
+          <input type="text" aria-label="Block title" placeholder="Title" maxlength="${blockTextLimits.title}">
+          <textarea aria-label="Block description" placeholder="Description" rows="2" maxlength="${blockTextLimits.description}"></textarea>
+        </div>
+      </div>
       <button type="button" class="day-detail-chevron expand-block" aria-label="Expand details" aria-expanded="false">${chevronIcon}</button>
       <div class="day-block-notes" hidden>
         <div class="block-note-actions">
           <button type="button" data-add-entry="note">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 21H5V3h14v12zm0 0v-6h6M8 8h8m-8 4h5"/></svg>
-            <span>Add a<br> note</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8l-6 6H6a2 2 0 0 1-2-2zM14 20v-6h6M8 8h8m-8 4h4"/></svg>
+            <span>Add<br> a note</span>
           </button>
           <button type="button" data-add-entry="todo">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg>
-            <span>Add a<br> to-do</span>
+            <span>Add<br> a to-do</span>
           </button>
-          <button type="button" class="edit-block-notes" aria-pressed="false" disabled>
+          <button type="button" class="edit-block-notes" aria-pressed="false">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16m-14 0 1 13h10l1-13M9 7V4h6v3m-5 4v5m4-5v5"/></svg>
             <span>Edit<br>mode</span>
           </button>
         </div>
         <div class="block-note-list"></div>
       </div>`;
-    card.querySelector("h3").textContent = block.querySelector("strong").textContent;
-    card.querySelector("p").textContent = block.querySelector("span").textContent;
+    const title = card.querySelector("h3");
+    const description = card.querySelector("p");
+    title.textContent = block.querySelector("strong").textContent;
+    description.textContent = block.querySelector("span").textContent;
     const expand = card.querySelector(".expand-block");
     const summary = card.querySelector(".day-block-summary");
     const notes = card.querySelector(".day-block-notes");
-    mountNotes(notes, id);
+    const editor = summary.querySelector(".block-summary-editor");
+    const titleField = editor.querySelector("input");
+    const descriptionField = editor.querySelector("textarea");
+    let titleBeforeEditing;
+    const stopEditing = mountNotes(notes, id, editing => {
+      if (editing) {
+        titleField.value = titleBeforeEditing = title.textContent;
+        descriptionField.value = description.textContent;
+      }
+      title.hidden = description.hidden = editing;
+      editor.hidden = !editing;
+    });
+    editor.addEventListener("input", () => {
+      const text = {
+        title: limitBlockText(titleField.value, "title").trim() || titleBeforeEditing,
+        description: limitBlockText(descriptionField.value, "description"),
+      };
+      title.textContent = block.querySelector("strong").textContent = text.title;
+      description.textContent = block.querySelector("span").textContent = text.description;
+      trigger.setAttribute("aria-label", `Details for ${text.title}`);
+      saveBlockText(id, text);
+    });
     let expansion;
     let textMotion;
     expand.addEventListener("click", () => {
@@ -131,6 +161,7 @@ function enableDayDetail(timeline, dialog) {
       expansion?.cancel();
       textMotion?.cancel();
       const expanded = expand.getAttribute("aria-expanded") === "true";
+      if (expanded) stopEditing();
       for (const other of details.keys()) {
         if (other !== id) removeDetail(other);
       }
@@ -272,9 +303,26 @@ function enableDayDetail(timeline, dialog) {
   dialog.addEventListener("dblclick", event => {
     if (!event.target.closest(".day, .day-block-detail")) closeDay();
   });
+  dialog.addEventListener("click", event => {
+    if (event.target.closest(".day, .day-block-detail")) {
+      lastBackdropTap = undefined;
+      return;
+    }
+    if (event.pointerType !== "touch" && !event.sourceCapabilities?.firesTouchEvents) return;
+
+    const { clientX: x, clientY: y, timeStamp } = event;
+    if (lastBackdropTap && timeStamp - lastBackdropTap.timeStamp <= 400 &&
+        Math.hypot(x - lastBackdropTap.x, y - lastBackdropTap.y) <= 32) {
+      lastBackdropTap = undefined;
+      closeDay();
+    } else {
+      lastBackdropTap = { x, y, timeStamp };
+    }
+  }, true);
   new MutationObserver(() => { if (!frame && details.size) drawThreads(); })
     .observe(source, { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
   dialog.addEventListener("close", () => {
+    lastBackdropTap = undefined;
     dialog.classList.remove("is-closing", "is-returning");
     stage.inert = false;
     cancelAnimationFrame(frame);

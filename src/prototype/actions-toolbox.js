@@ -9,7 +9,7 @@ function enableActionsToolbox(toolbar, confirmation) {
   const confirmationLine = confirmation.querySelector(".history-dialog-connection path");
   const confirmationDot = confirmation.querySelector(".history-dialog-connection circle");
   const motion = matchMedia("(prefers-reduced-motion: no-preference)");
-  const compact = matchMedia("(max-width: 580px)");
+  const compact = matchMedia("(max-width: 1680px)");
   let frame = 0;
   let dismissingFromPage = false;
   let confirmationMotion = null;
@@ -62,8 +62,8 @@ function enableActionsToolbox(toolbar, confirmation) {
 
     const slot = slots.at(-1);
     const panelRect = panel.getBoundingClientRect();
-    const restX = panelRect.left + panel.clientLeft + slot.offsetLeft + (parseFloat(slot.style.getPropertyValue("--action-x")) || 0);
-    const restY = panelRect.top + panel.clientTop + slot.offsetTop - panel.scrollTop + (parseFloat(slot.style.getPropertyValue("--action-y")) || 0);
+    const restX = panelRect.left + panel.clientLeft + slot.offsetLeft;
+    const restY = panelRect.top + panel.clientTop + slot.offsetTop - panel.scrollTop;
     const center = restX + anchor.width / 2;
     const roomBelow = viewport.clientHeight - inset - restY - anchor.height;
     const roomAbove = restY - inset;
@@ -102,8 +102,6 @@ function enableActionsToolbox(toolbar, confirmation) {
     panel.style.setProperty("--actions-gap", `${Math.max(22, (available - panel.offsetWidth) / 2)}px`);
   }
 
-  const resetPositions = enableActionDragging(panel, trigger, slots, motion, compact, refreshConnections);
-
   toolbar.addEventListener("pointerdown", event => {
     const button = event.target.closest("button:enabled");
     if (!button || event.button !== 0 || !event.isPrimary) return;
@@ -136,10 +134,7 @@ function enableActionsToolbox(toolbar, confirmation) {
     }
     trigger.setAttribute("aria-expanded", String(open));
     panel.inert = !open;
-    if (!open) {
-      if (confirmation.matches(":popover-open")) confirmation.hidePopover();
-      resetPositions();
-    }
+    if (!open && confirmation.matches(":popover-open")) confirmation.hidePopover();
     if (!frame) drawConnections();
   });
   confirmation.addEventListener("beforetoggle", event => {
@@ -173,140 +168,4 @@ function enableActionsToolbox(toolbar, confirmation) {
     refreshConnections();
   });
   motion.addEventListener("change", refreshConnections);
-}
-
-function enableActionDragging(panel, trigger, slots, motion, compact, updateConnections) {
-  const guide = panel.querySelector(".actions-drag-area");
-  let press = null;
-  let suppressClick = false;
-
-  function place(slot, left, top, origin) {
-    slot.style.setProperty("--action-x", `${left - origin.left - slot.offsetLeft}px`);
-    slot.style.setProperty("--action-y", `${top - origin.top - slot.offsetTop}px`);
-  }
-
-  function move(drag) {
-    const { slot } = drag;
-    const origin = panel.getBoundingClientRect();
-    const bounds = {
-      left: trigger.getBoundingClientRect().right + 6,
-      top: 8,
-      right: document.documentElement.clientWidth - 8,
-      bottom: document.documentElement.clientHeight - 8,
-    };
-    const current = slot.getBoundingClientRect();
-    const { width, height } = current;
-    const drift = motion.matches ? 4 : 0;
-    if (bounds.right - bounds.left < width + drift * 2 ||
-        bounds.bottom - bounds.top < height + drift * 2) return;
-
-    Object.assign(guide.style, {
-      left: `${bounds.left}px`, top: `${bounds.top}px`,
-      width: `${bounds.right - bounds.left}px`, height: `${bounds.bottom - bounds.top}px`,
-    });
-
-    const obstacles = slots.filter(other => other !== slot).map(other => {
-      const positioned = other.classList.contains("is-positioned");
-      const left = origin.left + other.offsetLeft + (positioned ? parseFloat(other.style.getPropertyValue("--action-x")) : 0);
-      const top = origin.top + other.offsetTop + (positioned ? parseFloat(other.style.getPropertyValue("--action-y")) : 0);
-      return {
-        left, top, right: left + other.offsetWidth, bottom: top + other.offsetHeight,
-      };
-    });
-
-    const minX = bounds.left + drift;
-    const maxX = bounds.right - width - drift;
-    const minY = bounds.top + drift;
-    const maxY = bounds.bottom - height - drift;
-    const gap = drift * 2 + 1;
-    let x = Math.max(minX, Math.min(drag.x - drag.offsetX, maxX));
-    let y = Math.max(minY, Math.min(drag.y - drag.offsetY, maxY));
-
-    // Leave space for both buttons to drift around their resting positions.
-    for (const obstacle of obstacles) {
-      if (current.bottom <= obstacle.top - gap || current.top >= obstacle.bottom + gap) continue;
-      if (current.right <= obstacle.left) x = Math.min(x, obstacle.left - width - gap);
-      if (current.left >= obstacle.right) x = Math.max(x, obstacle.right + gap);
-    }
-    for (const obstacle of obstacles) {
-      if (x + width <= obstacle.left - gap || x >= obstacle.right + gap) continue;
-      if (current.bottom <= obstacle.top) y = Math.min(y, obstacle.top - height - gap);
-      if (current.top >= obstacle.bottom) y = Math.max(y, obstacle.bottom + gap);
-    }
-    place(slot, Math.max(minX, Math.min(x, maxX)), Math.max(minY, Math.min(y, maxY)), origin);
-    updateConnections();
-  }
-
-  function grab(drag) {
-    clearTimeout(drag.timer);
-    const rect = drag.slot.getBoundingClientRect();
-    place(drag.slot, rect.left, rect.top, panel.getBoundingClientRect());
-    drag.slot.classList.add("is-positioned");
-    drag.active = true;
-    guide.hidden = false;
-    move(drag);
-  }
-
-  function release() {
-    if (!press) return;
-    clearTimeout(press.timer);
-    press.slot.classList.remove("is-held");
-    suppressClick = press.active;
-    press = null;
-    guide.hidden = true;
-  }
-
-  function reset() {
-    release();
-    for (const slot of slots) {
-      slot.classList.remove("is-positioned");
-      slot.style.removeProperty("--action-x");
-      slot.style.removeProperty("--action-y");
-    }
-    updateConnections();
-  }
-
-  panel.addEventListener("pointerdown", event => {
-    const slot = event.target.closest(".action-slot");
-    if (compact.matches || !slot || press || !event.isPrimary || event.button !== 0) return;
-    const rect = slot.getBoundingClientRect();
-    slot.classList.add("is-held");
-    const drag = {
-      slot, rect, pointerId: event.pointerId, x: event.clientX, y: event.clientY,
-      offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top, active: false,
-    };
-    press = drag;
-    drag.timer = setTimeout(() => grab(drag), 180);
-  });
-
-  window.addEventListener("pointerdown", () => { suppressClick = false; }, true);
-  window.addEventListener("pointermove", event => {
-    if (event.pointerId !== press?.pointerId) return;
-    if (!event.buttons) {
-      release();
-      return;
-    }
-    press.x = event.clientX;
-    press.y = event.clientY;
-    const { left, right, top, bottom } = press.rect;
-    if (press.active) move(press);
-    else if (press.x < left || press.x > right || press.y < top || press.y > bottom) grab(press);
-  });
-  for (const type of ["pointerup", "pointercancel"]) {
-    window.addEventListener(type, event => {
-      if (event.pointerId === press?.pointerId) release();
-    });
-  }
-  window.addEventListener("click", event => {
-    if (!suppressClick || event.detail === 0) return;
-    suppressClick = false;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-  }, true);
-  panel.addEventListener("contextmenu", event => {
-    if (press) event.preventDefault();
-  });
-  window.addEventListener("blur", release);
-  window.addEventListener("resize", reset);
-  return reset;
 }

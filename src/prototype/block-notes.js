@@ -16,16 +16,13 @@ function createBlockNotes() {
     }
   }
 
-  return function mountNotes(section, blockId) {
+  return function mountNotes(section, blockId, onEditModeChange) {
     const entries = entriesByBlock.get(blockId) ?? [];
     const list = section.querySelector(".block-note-list");
     const edit = section.querySelector(".edit-block-notes");
     let editing = false;
 
     function updateEditMode() {
-      if (!entries.length) editing = false;
-      edit.disabled = !entries.length;
-      edit.setAttribute("aria-hidden", String(edit.disabled));
       edit.setAttribute("aria-pressed", String(editing));
       section.classList.toggle("is-editing", editing);
       for (const button of list.querySelectorAll(".delete-block-entry")) button.disabled = !editing;
@@ -34,6 +31,7 @@ function createBlockNotes() {
     edit.addEventListener("click", () => {
       editing = !editing;
       updateEditMode();
+      onEditModeChange(editing);
     });
 
     function addRow(entry) {
@@ -67,7 +65,7 @@ function createBlockNotes() {
         row.remove();
         save();
         updateEditMode();
-        (edit.disabled ? section.querySelector("[data-add-entry=note]") : edit).focus();
+        edit.focus();
       });
       row.append(field, remove);
       list.append(row);
@@ -86,5 +84,6 @@ function createBlockNotes() {
         updateEditMode();
       });
     }
+    return () => { if (editing) edit.click(); };
   };
 }

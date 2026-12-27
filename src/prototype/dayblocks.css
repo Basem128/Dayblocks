@@ -52,7 +52,7 @@ p { margin: 0; }
   position: relative;
   top: 5px;
   z-index: 1;
-  margin-inline-end: calc(8px + clamp(0px, (1668px - 100vw) / 2, 242px));
+  margin-inline-end: 8px;
 }
 button { padding: 8px 13px; border: 0; border-radius: 6px; background: transparent; color: #bec3cc; font: inherit; font-size: 13px; cursor: pointer; }
 .toolbar button {
@@ -115,7 +115,7 @@ button { padding: 8px 13px; border: 0; border-radius: 6px; background: transpare
   stroke-linecap: round;
   pointer-events: none;
 }
-.action-slot { position: relative; touch-action: pinch-zoom; user-select: none; }
+.action-slot { position: relative; user-select: none; }
 .actions-trigger[aria-expanded="true"]::after,
 .action-slot:has(> [data-history="undo"])::after,
 body:has(.history-dialog:popover-open) .action-slot:has(> [data-history="clear"])::after,
@@ -142,12 +142,6 @@ body:has(.history-dialog[data-side="above"]:popover-open) .action-slot:has(> [da
   top: 0;
 }
 .action-slot::before { left: -3px; }
-.actions-drag-area {
-  position: fixed;
-  pointer-events: none;
-  border: 1px dashed #8299c965;
-  border-radius: 8px;
-}
 .action-slot:has(:where(#lock-blocks, .export, [data-history="clear"])) { grid-column: 1 / -1; }
 .action-slot button {
   width: 100%;
@@ -206,22 +200,12 @@ body:has(.history-dialog[data-side="above"]:popover-open) .action-slot:has(> [da
     transition-delay: calc(255ms + var(--stagger, 0ms));
     animation: float-action var(--drift-time, 3.4s) ease-in-out infinite calc(525ms + var(--stagger, 0ms));
   }
-  .actions-trigger[aria-expanded="true"] + .actions-panel .action-slot:not(.is-positioned):is(:hover, :focus-within, .is-held) {
+  .actions-trigger[aria-expanded="true"] + .actions-panel .action-slot:is(:hover, :focus-within) {
     animation-play-state: paused;
   }
 }
-.actions-trigger[aria-expanded="true"] + .actions-panel .action-slot.is-positioned {
-  transform: translate(var(--action-x), var(--action-y));
-  transition: none;
-  animation-delay: 0s;
-}
-.actions-trigger[aria-expanded="true"] + .actions-panel .action-slot.is-held.is-positioned {
-  animation: none;
-  z-index: 1;
-}
-.action-slot.is-held.is-positioned,
-.action-slot.is-held.is-positioned button { cursor: grabbing; }
-@media (max-width: 580px) {
+/* Below this width the centered schedule leaves too little room for the side panel. */
+@media (max-width: 1680px) {
   header { flex-direction: column; align-items: center; gap: 16px; text-align: center; }
   header .title {
     width: fit-content;
@@ -229,7 +213,6 @@ body:has(.history-dialog[data-side="above"]:popover-open) .action-slot:has(> [da
     justify-content: center;
     text-align: start;
   }
-  header .title span { width: min-content; }
   header .title-icon { width: clamp(60px, 17vw, 72px); translate: -6px 0; }
   .toolbar { top: 0; width: min(320px, 100%); margin-inline: 0; }
   .toolbar .actions-trigger { min-height: 44px; }
@@ -249,7 +232,6 @@ body:has(.history-dialog[data-side="above"]:popover-open) .action-slot:has(> [da
   .actions-trigger[aria-expanded="true"] + .actions-panel { height: 86px; }
   .actions-branches { left: 0; width: 100%; }
   .actions-trigger[aria-expanded="true"]::after { inset: auto auto 0 50%; translate: -50% 50%; }
-  .action-slot { touch-action: auto; }
   .action-slot:has([data-history="undo"]) { grid-area: 1 / 1; }
   .action-slot:has([data-history="redo"]) { grid-area: 1 / 2; }
   .action-slot:has([data-history="clear"]) { grid-area: 1 / 3; }
@@ -282,6 +264,9 @@ body:has(.history-dialog[data-side="above"]:popover-open) .action-slot:has(> [da
     }
     .actions-trigger[aria-expanded="true"] + .actions-panel { clip-path: inset(-4px -5px -5px); }
   }
+}
+@media (max-width: 580px) {
+  header .title span { width: min-content; }
 }
 .history-dialog {
   position: fixed;
@@ -387,6 +372,7 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
   position: absolute;
   inset: -1px;
   border-radius: inherit;
+  overflow: clip;
   box-shadow: inset 0 0 0 1px var(--today-outline);
   pointer-events: none;
 }
@@ -426,6 +412,9 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
 }
 .day h3 { margin: 0 0 5px; font-size: 18px; font-weight: 700; }
 .open-day { padding: 0; color: inherit; font: inherit; text-align: start; }
+:root:has(.day-detail[open]),
+body:has(.day-detail[open]) { overflow: hidden; }
+:root:has(.day-detail[open]) { scrollbar-gutter: stable; }
 .day-detail {
   position: fixed;
   inset: 0;
@@ -437,6 +426,9 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
   padding: 16px;
   border: 0;
   overflow: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: manipulation;
   background: transparent;
   color: inherit;
 }
@@ -462,7 +454,7 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
 .day-detail-source h3 { font-size: 22px; }
 .day-detail-row > [data-block-id] strong { font-size: 15px; }
 .day-detail-row > [data-block-id] span { font-size: 13px; }
-.day-detail-row { position: relative; }
+.day-detail-row { position: relative; min-width: 0; }
 .day-detail-row > [data-block-id] {
   width: 100%;
   min-height: 54px;
@@ -579,7 +571,20 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
 .expand-block { position: absolute; bottom: -9px; left: 50%; translate: -50% 0; }
 .expand-block svg { rotate: 90deg; }
 .expand-block[aria-expanded="true"] svg { rotate: -90deg; }
-.day-block-summary { flex: none; }
+.day-block-summary { flex: none; min-width: 0; overflow-wrap: anywhere; }
+.block-summary-editor input, .block-summary-editor textarea {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #a9bafd40;
+  border-radius: 6px;
+  background: #10111630;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+.block-summary-editor input { margin-bottom: 5px; font-weight: 700; }
+.block-summary-editor textarea { resize: none; }
 .day-block-notes:not([hidden]) {
   display: flex;
   flex: 1;
@@ -605,7 +610,6 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
 }
 .block-note-actions button:hover { background: #ffffff12; }
 .block-note-actions button span { line-height: 1.2; text-align: center; white-space: nowrap; }
-.block-note-actions:not(:has(.edit-block-notes:enabled)) [data-add-entry] br { display: none; }
 .block-note-actions {
   --note-action-gap: clamp(8px, calc(5vw - 10px), 18px);
 }
@@ -617,19 +621,6 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
   justify-content: center;
   overflow: clip;
   white-space: nowrap;
-}
-.block-note-actions .edit-block-notes:disabled {
-  width: 0;
-  margin-inline-start: 0;
-  padding-inline: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .edit-block-notes {
-    transition: width 180ms ease-out, margin 180ms ease-out,
-      padding 180ms ease-out, opacity 150ms ease-out;
-  }
 }
 .edit-block-notes[aria-pressed="true"] { background: #ffffff18; }
 .block-note-actions svg, .delete-block-entry svg {
@@ -740,8 +731,10 @@ button:focus-visible { outline: 2px solid #a9bafd; outline-offset: 2px; }
   .day-detail-threads path { stroke-dasharray: 1; animation: reveal-day-thread 320ms ease-out both; }
 }
 .date { display: block; font-size: 14px; }
-.blocks { display: grid; gap: 6px; margin-top: 10px; }
+.blocks { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-top: 10px; }
 .blocks button {
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-align: start;
   background-image: var(--block-highlight, linear-gradient(transparent, transparent)), var(--completed-fill);
   background-repeat: no-repeat;

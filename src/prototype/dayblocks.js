@@ -11,6 +11,23 @@ const redoButton = document.querySelector('[data-history="redo"]');
 const clearHistoryButton = document.querySelector('[data-history="clear"]');
 const clearHistoryDialog = document.querySelector(".history-dialog");
 const blocksByDate = new Map();
+const blockTextLimits = { title: 80, description: 240 };
+function limitBlockText(value, field) {
+  return value.slice(0, blockTextLimits[field]).replace(/[\uD800-\uDBFF]$/, "");
+}
+const blockTextKey = "dayblocks.prototype.block-text.v1";
+const blockText = new Map();
+try {
+  for (const [id, text] of Object.entries(JSON.parse(localStorage.getItem(blockTextKey)) ?? {})) {
+    if (typeof text?.title !== "string" || typeof text.description !== "string") continue;
+    blockText.set(id, {
+      title: limitBlockText(text.title, "title").trim(),
+      description: limitBlockText(text.description, "description"),
+    });
+  }
+} catch {
+  // Use the schedule text if storage is unavailable.
+}
 let todayTimer;
 
 for (let timestamp = start; timestamp <= end; timestamp += dayMs) {
@@ -66,6 +83,22 @@ function blockButton(id, className, subject, detail, attributes = "") {
   </button>`;
 }
 
+function updateBlockText(button, { title, description }) {
+  if (title) button.querySelector("strong").textContent = title;
+  button.querySelector("span").textContent = description;
+}
+
+function saveBlockText(id, text) {
+  blockText.set(id, text);
+  const button = timeline.querySelector(`[data-block-id="${CSS.escape(id)}"]`);
+  if (button) updateBlockText(button, text);
+  try {
+    localStorage.setItem(blockTextKey, JSON.stringify(Object.fromEntries(blockText)));
+  } catch {
+    // Keep edits for this page when storage is unavailable.
+  }
+}
+
 function render() {
   const weeks = [];
   for (let week = start; week <= end; week += 7 * dayMs) {
@@ -96,6 +129,10 @@ function render() {
   }
   document.querySelector("#day-detail").close();
   timeline.innerHTML = weeks.join("");
+  for (const button of timeline.querySelectorAll("[data-block-id]")) {
+    const text = blockText.get(button.dataset.blockId);
+    if (text) updateBlockText(button, text);
+  }
   refreshTodayHighlight();
 }
 
@@ -168,7 +205,7 @@ window.addEventListener("keydown", event => {
 });
 
 render();
-enableDayDetail(timeline, document.querySelector("#day-detail"));
+enableDayDetail(timeline, document.querySelector("#day-detail"), saveBlockText);
 window.addEventListener("focus", refreshTodayHighlight);
 updateHistoryButtons();
 document.querySelector(".export").addEventListener("click", async () => {
